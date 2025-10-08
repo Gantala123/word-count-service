@@ -1,42 +1,38 @@
 package com.radware.service;
 
-import com.radware.model.WordCount;
-import com.radware.model.WordMessage;
+import com.radware.model.WordStat;
 import com.radware.repository.WordCountRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
+import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Service
 public class WordCountService {
 
-    private final WordCountRepository wordCountRepository;
+    private final WordCountRepository repository;
 
-    @Autowired
-    public WordCountService(WordCountRepository wordCountRepository) {
-        this.wordCountRepository = wordCountRepository;
+    public WordCountService(WordCountRepository repository) {
+        this.repository = repository;
     }
 
-    public void processWordMessage(WordMessage message) {
-        String word = message.getWord();
-        LocalDateTime timestamp = message.getTimestamp();
-
-        Optional<WordCount> existingWordCount = wordCountRepository.findById(word);
-
-        if (existingWordCount.isPresent()) {
-            WordCount wordCount = existingWordCount.get();
-            wordCount.setCount(wordCount.getCount() + 1);
-            wordCount.setLastOccurrence(timestamp);
-            wordCountRepository.save(wordCount);
-        } else {
-            WordCount newWordCount = new WordCount(word, 1, timestamp, timestamp);
-            wordCountRepository.save(newWordCount);
-        }
+    @Transactional
+    public void addWord(String word) {
+        WordStat stat = repository.findById(word)
+                .orElse(new WordStat(word, 0, LocalDateTime.now(), LocalDateTime.now()));
+        stat.setCount(stat.getCount() + 1);
+        stat.setLastSeen(LocalDateTime.now());
+        repository.save(stat);
     }
 
-    public Optional<WordCount> getWordCount(String word) {
-        return wordCountRepository.findById(word.toLowerCase());
+
+    @Transactional(readOnly = true)
+    public Optional<WordStat> getWord(String word) {
+        return repository.findById(word);
+    }
+
+    @Transactional(readOnly = true)
+    public Iterable<WordStat> getAllWords() {
+        return repository.findAll();
     }
 }
